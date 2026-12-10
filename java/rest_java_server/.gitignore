@@ -23,7 +23,9 @@ dist/
 *.jks
 *.pem
 *.key
+.env
 *.env
+!.env.example
 application-local.*
 
 # --- Sistema operativo ---

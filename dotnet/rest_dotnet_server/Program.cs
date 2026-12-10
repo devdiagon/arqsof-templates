@@ -17,6 +17,9 @@ builder.Services.AddSingleton<ElementoRecurso>();
 
 var app = builder.Build();
 
+// Si falta la cadena de conexión en appsettings.json, el servidor no arranca y el mensaje dice qué corregir.
+app.Services.GetRequiredService<AccesoDB>();
+
 // Primero en la canalización: toda excepción o respuesta vacía del framework (404, 405...) sale con la
 // envoltura estado/codigo/mensaje (R6). No usar UseDeveloperExceptionPage ni UseExceptionHandler antes.
 app.UseMiddleware<ManejadorErrores>();

@@ -27,6 +27,9 @@ builder.Services.AddTransient<ElementoWS>();
 
 var app = builder.Build();
 
+// Si falta la cadena de conexión en appsettings.json, el servidor no arranca y el mensaje dice qué corregir.
+app.Services.GetRequiredService<AccesoDB>();
+
 app.UseServiceModel(serviceBuilder =>
 {
     // EJEMPLO: un servicio por área; la ruta es libre (R9), por convención "/<NombreServicio>".

@@ -4,7 +4,7 @@ Plantilla para crear el **servidor** de un SOA .NET SOAP: **C# 14 + ASP.NET Core
 
 **No contiene nada del dominio.** Trae un **núcleo** que se copia sin cambios y un **ejemplo mínimo** (la entidad genérica `Elemento`) que se borra o se sustituye.
 
-> **Estado:** `dotnet test` pasa sus **84 pruebas** xUnit (Moq para las dependencias; sin servidor ni base de datos) y `dotnet build` compila sin errores ni advertencias. El núcleo es el del servidor .NET SOAP construido y verificado a mano contra SQL Server (casos de conformidad C01–C29 de ese proyecto). *(No verificado):* esta plantilla **no se ha levantado** como servidor, no se ha consultado su WSDL, y el script `docs/bdd/Crea_BD.sql` (ejemplo) no se ha ejecutado.
+> **Estado:** `dotnet test` pasa sus **89 pruebas** xUnit (Moq para las dependencias; sin servidor ni base de datos) y `dotnet build` compila sin errores ni advertencias. El núcleo es el del servidor .NET SOAP construido y verificado a mano contra SQL Server (casos de conformidad C01–C29 de ese proyecto). *(No verificado):* esta plantilla **no se ha levantado** como servidor, no se ha consultado su WSDL, y el script `docs/bdd/Crea_BD.sql` (ejemplo) no se ha ejecutado.
 
 ## 1. Qué contiene
 
@@ -12,6 +12,7 @@ Plantilla para crear el **servidor** de un SOA .NET SOAP: **C# 14 + ASP.NET Core
 soap_dotnet_server/
 ├── soap_server_dotnet.slnx / .csproj    net10.0, Sdk.Web, CoreWCF, SqlClient, xUnit + Moq, GenerateProgramFile=false
 ├── Program.cs                           contenedor de dependencias + CoreWCF (metadatos y un endpoint de ejemplo)
+├── appsettings.example.json             molde de appsettings.json (se versiona; appsettings.json no)
 ├── Properties/launchSettings.json       perfiles http (5267) e IIS Express (57592 / 44380)
 ├── docs/                                CONVENCION_SOAP.md y ARQUITECTURA_SERVIDOR.md (copias de context/arquitectura)
 │   └── bdd/Crea_BD.sql                  base y tabla de ejemplo + usuario de la aplicación (fuera del código)
@@ -22,7 +23,7 @@ soap_dotnet_server/
     │   ├── excepciones/CodigoError              catálogo: DATA-001, ERR-404/405/415 y ERR-500 son núcleo; se agregan los del dominio
     │   ├── controlador/ControladorBase          único punto que captura excepciones (→ Resultado; ERR-500 sin detalles)
     │   ├── controlador/ValidadorForma           reglas genéricas de forma (obligatorio, longitud, dígitos, decimal)
-    │   ├── db/AccesoDB                          conexiones; solo cambian sus constantes (servidor, base, usuario, clave)
+    │   ├── db/AccesoDB                          conexiones; la cadena sale de appsettings.json (ConnectionStrings:BaseDatos)
     │   ├── db/ComandoSqlServer                  crea comandos con su transacción y parámetros tipados (interno)
     │   ├── servicios/Transaccional              patrón único de conexión y transacción (interno)
     │   ├── ws/ConversorTexto                    tipos reales → texto del contrato
@@ -44,7 +45,7 @@ Los archivos `.cs` van en PascalCase; los directorios y espacios de nombres, en 
 1. Copiar la carpeta con el nombre nuevo, sin `bin/`, `obj/` ni `.vs/`.
 2. Renombrar `soap_server_dotnet.csproj` y `.slnx`, y corregir en el `.slnx` la ruta del `<Project Path="…csproj" />`.
 3. `Properties/launchSettings.json`: elegir **puertos propios** si hay otro servidor abierto a la vez (`applicationUrl` del perfil `http`; `applicationUrl` y `sslPort` de `iisSettings`) y cambiar el `launchUrl` por la ruta del servicio.
-4. `AccesoDB`: servidor, base, usuario y clave. `docs/bdd/Crea_BD.sql`: reemplazar por el script del proyecto (SOAP y REST de una plataforma comparten el mismo).
+4. Copiar `appsettings.example.json` como `appsettings.json` y poner la cadena de conexión (§5.1). `docs/bdd/Crea_BD.sql`: reemplazar por el script del proyecto (SOAP y REST de una plataforma comparten el mismo).
 5. `ConvencionSoap`: nombre(s) del servicio. El TNS (`http://ws.monster.edu.ec/`) **no se cambia**.
 6. Borrar el ejemplo (`Elemento*`, `Respuesta{Elemento,Elementos}`, `ElementoDetalle`, `ListaElementos`, `ELE_*` de `CodigoError` y las pruebas `Elemento*Pruebas`) y crear las piezas del dominio con la receta de §3, usando el ejemplo como molde. Nombres: entidad primero y tipo después (`CuentaServicio`, `CuentaWS`, `ICuentaRepositorio`…; `ARQUITECTURA_SERVIDOR.md` §3.1). Ajustar `Program.cs` (registro de dependencias y endpoint).
 7. Mantener `dotnet test` en verde. Las pruebas del núcleo que citan `ELE_*` (`ControladorBasePruebas`, `ExcepcionMonsterPruebas`, `CodigoErrorPruebas`) se cambian por una entrada del dominio.
@@ -91,6 +92,16 @@ dotnet run --launch-profile http                      # o F5 en Visual Studio co
 
 **Acceso desde emulador o teléfono, IIS Express y firewall:** `context/entornos/IIS_CONFIG.md`. Cambiar de perfil cambia la URL, y cada cliente la guarda en un solo lugar. **Tras cambiar el contrato hay que regenerar o actualizar todos los clientes.** La verificación manual del contrato real está en `CONVENCION_PRUEBAS.md` §6.1.
 
+### 5.1 Configuración (`appsettings.json`)
+
+No hay credenciales en el código: `AccesoDB` recibe `IConfiguration` y lee `ConnectionStrings:BaseDatos`.
+
+1. Copiar `appsettings.example.json` como `appsettings.json` **en la raíz del proyecto** (junto al `.csproj`) y completar la cadena. `appsettings.json` y `appsettings.*.json` los ignora git; `appsettings.example.json` sí se versiona y no se copia a la salida.
+2. Ejecutar. `Program.cs` crea `AccesoDB` al arrancar: si falta la cadena, **el servidor no arranca** y el mensaje dice qué falta y cómo corregirlo (no espera a la primera consulta).
+
+- **Otras fuentes** (las de `WebApplication.CreateBuilder`, cada una reemplaza a la anterior): `appsettings.json` < `appsettings.{Entorno}.json` < secretos de usuario (solo en Development: `dotnet user-secrets set "ConnectionStrings:BaseDatos" "..."`) < variable de entorno `ConnectionStrings__BaseDatos` < argumentos de línea de comandos.
+- **Nueva configuración** (p. ej. la clave de una API): añadirla a `appsettings.example.json` con un valor de muestra y leerla con `IConfiguration` en la clase que la use, fallando al arrancar si falta.
+
 ## 6. Problemas frecuentes
 
 | Síntoma | Causa | Solución |
@@ -101,14 +112,15 @@ dotnet run --launch-profile http                      # o F5 en Visual Studio co
 | Un cliente recibe `estado`, `codigo`… vacíos | El cliente manda los parámetros sin el namespace | Calificarlos con el TNS (R3) |
 | HTTP 500 `ActionNotSupported` | El cliente envía `SOAPAction: ""` | Enviar la URI (R4) |
 | 404 en `…?wsdl` | La ruta del `AddServiceEndpoint` no coincide con la URL | Revisar la ruta y el `launchUrl` |
-| `ERR-500` en cada llamada | La base no existe, está apagada o las constantes de `AccesoDB` no coinciden | Ejecutar el script, revisar servidor/base/usuario/clave; el detalle está en la consola del servidor |
+| El servidor no arranca: «Falta la cadena de conexión «ConnectionStrings:BaseDatos»…» | No hay `appsettings.json` en la raíz del proyecto o no trae la cadena | Copiar `appsettings.example.json` como `appsettings.json` y completarlo |
+| `ERR-500` en cada llamada | La base no existe, está apagada o la cadena de `appsettings.json` no coincide | Ejecutar el script, revisar servidor/base/usuario/clave; el detalle está en la consola del servidor |
 | Avisos `NU1902`/`NU1903` | Dependencia transitiva `System.Security.Cryptography.Pkcs` | Ya está fijada en 10.0.14 en el `.csproj` |
 | `MSB3027` / `MSB3021`: no se puede copiar el `.dll` | El servidor sigue en ejecución | Detenerlo antes de compilar o compilar con `-p:OutDir=<otra carpeta>` |
 | Más problemas de entorno | | `context/entornos/ENTORNO_DOTNET.md` §5 |
 
 ## 7. Alcance
 
-Autenticación y autorización quedan fuera de la plantilla base (cada proyecto las define; la categoría `NoAutorizado` ya existe en el catálogo). El servidor no guarda estado entre llamadas. Sin pool de conexiones propio y sin archivos de configuración de la aplicación (las constantes de `AccesoDB` están en el código), por tratarse de entornos locales académicos. HTTPS (segundo endpoint con `BasicHttpSecurityMode.Transport`) no viene configurado: ver `CONVENCION_SOAP.md` §3.2.
+Autenticación y autorización quedan fuera de la plantilla base (cada proyecto las define; la categoría `NoAutorizado` ya existe en el catálogo). El servidor no guarda estado entre llamadas. Sin pool de conexiones propio (la cadena de conexión sale de `appsettings.json`, §5.1), por tratarse de entornos locales académicos. HTTPS (segundo endpoint con `BasicHttpSecurityMode.Transport`) no viene configurado: ver `CONVENCION_SOAP.md` §3.2.
 
 ## 8. Entorno de referencia
 

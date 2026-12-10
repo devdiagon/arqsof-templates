@@ -34,6 +34,10 @@ coverage/
 project.lock.json
 
 # --- Secretos y configuración local ---
+# appsettings.json lleva la cadena de conexión real: no se versiona. Su molde, appsettings.example.json, sí.
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
 appsettings.Local.json
 appsettings.*.local.json
 secrets.json
